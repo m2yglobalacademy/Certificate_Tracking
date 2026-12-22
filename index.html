@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M2Y certificate tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<style>[hidden]{display:none!important}
+
+/* Layout: sticky toolbar over a wide, scrollable register table; add/edit in a side panel. */
+/* Theme: soft lavender page, white cards, navy text, purple accents, green primary button, lavender table header. */
+:root{
+  --bg:#ece8f9; --bg-grad:none; --bar:#ece8f9;
+  --surface:#ffffff; --field:#f4f1fc; --ink:#1b2340; --muted:#5d6486; --line:#d9d3ee;
+  --accent:#5a3fcf; --accent-ink:#ffffff; --accent-soft:#ece8fb; --head-bg:#dcd5f3;
+  --cta:#2fb04a; --cta-ink:#ffffff;
+  --ok:#17794a; --ok-soft:#dcf2e5; --warn:#a15c00; --warn-soft:#fdeccc; --bad:#b3261e; --bad-soft:#fbe1de; --info:#3a4fb8; --info-soft:#e3e6fa;
+  --disp:#45219c; --disp-soft:#e6dbff;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace; --head:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;min-height:100vh}
+::placeholder{color:var(--muted);opacity:.8}
+.wrap{padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:none;margin:0}
+h1{font:800 34px/1.15 var(--head);margin:0;letter-spacing:-.02em}
+.sub{color:var(--ink);margin:6px 0 0;font-size:16px;font-weight:500}
+.top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--cta);border-color:var(--cta);color:var(--cta-ink);font-weight:700}
+.btn.primary:hover{filter:brightness(.95)}
+a.btn{text-decoration:none;color:var(--accent);font-weight:600}
+.btn.danger{color:var(--bad)}
+.btn.danger.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+#dashBox:not(.delmode) .dck{display:none}
+.btn.sm{padding:4px 8px;min-height:28px;font-size:12.5px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.stat b{display:block;font:800 24px/1.2 var(--head);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bar);display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bar)}
+.bar input,.bar select,.toolrow select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;min-height:36px;min-width:0}
+.bar .grow{flex:1 1 220px}
+#fCourse{max-width:210px}
+.spacer{flex:1}
+.tablebox{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow-x:auto;box-shadow:0 8px 28px rgba(60,40,140,.10)}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th{position:sticky;top:0;text-align:left;font-size:12.5px;font-weight:700;color:var(--ink);padding:10px 8px;border-bottom:1px solid var(--line);background:var(--head-bg);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.mono{font-family:var(--mono);font-size:12.5px}
+.muted{color:var(--muted)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-paid,.s-collected{background:var(--ok-soft);color:var(--ok)}
+.p-pending{background:var(--warn-soft);color:var(--warn)}
+.s-in{background:var(--info-soft);color:var(--info)}
+.s-out{background:var(--warn-soft);color:var(--warn)}
+.s-disp{background:var(--disp-soft);color:var(--disp)}
+.note.addr{max-width:240px}
+.note{max-width:200px;white-space:pre-line;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;flex-wrap:nowrap}
+.empty{padding:36px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font:800 16px var(--head);margin-bottom:4px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.pgs,.pgr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pgr{gap:10px}
+.pg{min-width:34px;height:34px;border:0;border-radius:6px;background:var(--accent-soft);color:var(--ink);font-weight:700;cursor:pointer;padding:0 8px}
+.pg:hover:not(:disabled):not(.on){background:var(--head-bg)}
+.pg.on{background:var(--accent);color:var(--accent-ink)}
+.pg:disabled{opacity:.45;cursor:default}
+.pgr select{border:0;color:var(--ink);background:var(--accent-soft);border-radius:6px;padding:7px 10px;min-height:34px;font-weight:600}
+.pager[hidden]{display:none}
+/* panel */
+.shade{position:fixed;inset:0;background:rgba(27,35,64,.45);z-index:20;display:flex;justify-content:flex-end}
+.panel{background:var(--surface);width:min(520px,100%);height:100%;overflow-y:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 28px 20px;padding-top:calc(20px + env(safe-area-inset-top,0px));border-left:1px solid var(--line)}
+.panel h2{font:800 20px var(--head);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .full{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
+label input,label select,label textarea{border:1px solid var(--line);background:var(--field);border-radius:6px;padding:8px 10px;color:var(--ink);font-size:14px;min-width:0;width:100%}
+textarea{resize:vertical;min-height:70px}
+.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);margin-top:2px}
+.msg{width:100%;min-height:120px;border:1px solid var(--line);background:var(--field);border-radius:6px;padding:10px;font-size:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;font-weight:600;padding:9px 16px;border-radius:6px;z-index:40;font-size:13px;max-width:90vw}
+.banner[hidden]{display:none}
+.banner{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:8px 12px;margin-bottom:10px}
+@media (max-width:560px){.grid{grid-template-columns:1fr}.panel{padding-left:16px}}
+@media (prefers-reduced-motion:no-preference){.panel{animation:in .16s ease-out}@keyframes in{from{transform:translateX(24px);opacity:0}}}
+
+/* login (same purple look) */
+.login{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(165deg,#8a22d8 0%,#5d20c9 48%,#2b25b8 100%)}
+.login-card{width:min(360px,100%);padding:36px 30px 38px;border-radius:28px;background:rgba(255,255,255,.13);box-shadow:0 18px 50px rgba(20,8,80,.35);color:#fff}
+.login-card h2{margin:0 0 26px;text-align:center;font:500 30px/1.2 var(--head);letter-spacing:.01em}
+.login-card input{display:block;width:100%;border:0;border-radius:8px;padding:12px 14px;margin:0 0 18px;background:rgba(255,255,255,.27);color:#fff;font-size:15px}
+.login-card input::placeholder{color:rgba(255,255,255,.88)}
+.login-card input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.login-card button{display:block;width:62%;margin:10px auto 0;border:0;border-radius:6px;padding:11px;background:#fff;color:#2a1a7a;font-size:16px;letter-spacing:.05em;cursor:pointer}
+.login-card button:disabled{opacity:.7;cursor:default}
+.login-card .lerr{margin:-4px 0 12px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.9);color:#8a1313;font-size:13px;text-align:center}
+
+/* app layout: left menu + main area */
+.shell{display:flex;min-height:100vh}
+.side{flex:0 0 236px;position:sticky;top:0;align-self:flex-start;height:100vh;display:flex;flex-direction:column;gap:6px;padding:22px 14px;padding-top:calc(22px + env(safe-area-inset-top,0px));padding-left:max(14px,env(safe-area-inset-left,0px));background:var(--surface);border-right:1px solid var(--line);z-index:6}
+.brand{font:800 21px/1.1 var(--head);letter-spacing:-.01em;padding:2px 12px 20px}
+.brand small{display:block;margin-top:5px;font:500 12px var(--font);color:var(--muted);letter-spacing:0}
+.nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:11px 12px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
+.nav:hover{background:var(--accent-soft)}
+.nav.on{background:var(--accent);color:var(--accent-ink)}
+.nav svg{width:18px;height:18px;flex:none}
+.nav .count{margin-left:auto;min-width:24px;text-align:center;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700}
+.nav.on .count{background:rgba(255,255,255,.26);color:#fff}
+.side .spacer{flex:1}
+.main{flex:1;min-width:0}
+.view .top{margin-bottom:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.sm{font-size:12.5px}
+.summary{margin:14px 0 8px;color:var(--muted)}
+.toolrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 12px}
+.toolrow input[type=search]{flex:1 1 240px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;min-height:36px}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+th.ck,td:first-child:has(.rowck){width:40px}
+.hint{display:block}
+@media (max-width:860px){
+  .shell{flex-direction:column}
+  .side{position:sticky;top:0;align-self:stretch;width:100%;height:auto;flex:none;flex-direction:row;align-items:center;overflow-x:auto;padding:10px 12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));border-right:0;border-bottom:1px solid var(--line)}
+  .brand{display:none}
+  .nav{width:auto;white-space:nowrap;flex:none}
+  .side .spacer{display:none}
+}
+</style>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <h2>Sign In</h2>
+    <input id="loginUser" type="text" placeholder="Username" aria-label="Username" autocomplete="username" required>
+    <input id="loginPass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+    <div id="loginErr" class="lerr" role="alert" hidden></div>
+    <button type="submit" id="loginBtn">LOGIN</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">M2Y<small>Certificate tracker</small></div>
+    <nav style="display:contents" aria-label="Main">
+      <button class="nav on" data-view="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</button>
+      <button class="nav" data-view="bulk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>Bulk Certificate<span class="count" id="cBulk" hidden></span></button>
+      <button class="nav" data-view="pay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Payment Pending<span class="count" id="cPay" hidden></span></button>
+    </nav>
+    <div class="spacer"></div>
+    <button class="nav" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Log out</button>
+  </aside>
+
+  <main class="main"><div class="wrap">
+    <div id="banner"></div>
+
+    <section id="v_dash" class="view">
+      <div class="top">
+        <div>
+          <h1>M2Y certificate tracker</h1>
+          <p class="sub">Track certificates. Check payments. Dispatch on time.</p>
+        </div>
+        <div class="actions">
+          <button class="btn js-refresh">Refresh</button>
+          <button class="btn" id="exportDash">Export Excel</button>
+          <button class="btn primary" id="addBtn">+ Add certificate</button>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="bar">
+        <input id="q" class="grow" type="search" placeholder="Search name, learner no, certificate, phone, email">
+        <select id="fCourse" aria-label="Course"><option value="">All courses</option></select>
+        <select id="fStatus" aria-label="Certificate status"><option value="">All status</option><option>In office</option><option>Out of office</option><option>Dispatched</option><option>Collected</option></select>
+        <select id="fPay" aria-label="Payment"><option value="">All payments</option><option>Paid</option><option>Pending</option></select>
+        <select id="fMonth" aria-label="Month"><option value="">All months</option></select>
+        <select id="fYear" aria-label="Year"><option value="">All years</option></select>
+        <button class="btn danger" id="delMode" type="button">Delete</button>
+        <button class="btn" id="delCancel" type="button" hidden>Cancel</button>
+      </div>
+      <div class="tablebox" id="dashBox">
+        <table style="min-width:1250px">
+          <thead><tr><th class="ck dck"><input type="checkbox" id="delAll" aria-label="Select all"></th><th>S.No</th><th>Period</th><th>Learner no</th><th>Name</th><th>Certificate</th><th>Payment</th><th class="num">Amount</th><th>Contact</th><th>Status</th><th>Dispatch</th><th>Delivery address</th><th>Remarks</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="empty" class="empty" hidden></div>
+      </div>
+      <div id="pager" class="pager" hidden></div>
+    </section>
+
+    <section id="v_bulk" class="view" hidden>
+      <div class="top">
+        <div>
+          <h1>Bulk certificates</h1>
+          <p class="sub">In office and marked “Send to India” or “Send to Office”. Mark them Out of office once they are sent.</p>
+        </div>
+        <div class="actions">
+          <button class="btn js-refresh">Refresh</button>
+          <button class="btn primary" id="exportBulk">Export Excel</button>
+        </div>
+      </div>
+      <div class="toolrow">
+        <input id="bq" type="search" placeholder="Search name, learner no, certificate, phone">
+        <select id="bDisp" aria-label="Dispatch"><option value="">All dispatch</option></select>
+        <button class="btn" id="bulkOutBtn" disabled>Mark selected Out of office</button>
+      </div>
+      <div class="summary" id="bulkSummary"></div>
+      <div class="tablebox">
+        <table style="min-width:1150px">
+          <thead><tr><th class="ck"><input type="checkbox" id="selAll" aria-label="Select all"></th><th>S.No</th><th>Learner no</th><th>Name</th><th>Certificate</th><th>Contact</th><th>Payment</th><th>Dispatch</th><th>Delivery address</th><th>Remarks</th><th></th></tr></thead>
+          <tbody id="bulkRows"></tbody>
+        </table>
+        <div id="bulkEmpty" class="empty" hidden></div>
+      </div>
+    </section>
+
+    <section id="v_pay" class="view" hidden>
+      <div class="top">
+        <div>
+          <h1>Payment pending</h1>
+          <p class="sub">Everyone whose payment is still pending.</p>
+        </div>
+        <div class="actions">
+          <button class="btn js-refresh">Refresh</button>
+          <button class="btn primary" id="exportPay">Export Excel</button>
+        </div>
+      </div>
+      <div class="stats" id="payStats" style="grid-template-columns:repeat(auto-fit,minmax(180px,260px))"></div>
+      <div class="toolrow">
+        <input id="pq" type="search" placeholder="Search name, learner no, certificate, phone">
+      </div>
+      <div class="tablebox">
+        <table style="min-width:900px">
+          <thead><tr><th>S.No</th><th>Period</th><th>Learner no</th><th>Name</th><th>Certificate</th><th>Contact</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody id="payRows"></tbody>
+        </table>
+        <div id="payEmpty" class="empty" hidden></div>
+      </div>
+    </section>
+  </div></main>
+</div>
+<div id="overlay"></div>
+<div id="toast" class="toast" hidden></div>
+<datalist id="learnerList"></datalist>
+</div>
+
+<script>
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const STATUSES = ['In office','Out of office','Dispatched','Collected'];
+const $ = id => document.getElementById(id);
+let page = 1, pageSize = 10, view = 'dash';
+let items = [], courseNames = [], loaded = false, busy = false, token = '';
+let dispatchOpts = ['Send to Courier','Send to India','Send to Office','Send to Candidate','Send to Colleague','Send to Family'];
+const sel = new Set();
+const SECURE = ['getData', 'saveRow', 'deleteRow', 'deleteRows', 'bulkUpdate'];
+const TOKEN_KEY = 'm2y_session';
+const store = {
+  get(){ try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch(e){ return ''; } },
+  set(v){ try { v ? sessionStorage.setItem(TOKEN_KEY, v) : sessionStorage.removeItem(TOKEN_KEY); } catch(e){} }
+};
+
+/* When this page is hosted on your own website, paste the Apps Script Web app URL here.
+   Inside Apps Script (script.google.com/macros/...) this line is ignored. */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwmr10Y4Y5VuBX2jOggjw5VJhsxsbI6uqdKunliBDHMGpuQmp3mz-sxiz7R1tsDVfQw/exec';
+const inGas = !!(window.google && google.script && google.script.run);
+
+function transport(fn, args){
+  if (inGas) return new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args));
+  if (!/^https:\/\/script\.google\.com\//.test(API_URL)) return Promise.reject(new Error('Website is not connected yet. Paste the Web app URL in API_URL.'));
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+    .catch(() => { throw new Error('Cannot reach the server. Check that the Web app URL ends with /exec, "Who has access" is Anyone, and the deployment is a New version.'); })
+    .then(r => { if (!r.ok) throw new Error('Server error ' + r.status); return r.json().catch(() => { throw new Error('The server did not return data. Redeploy Code.gs as a New version with access set to Anyone.'); }); })
+    .then(j => { if (j.error) throw new Error(j.error); return j.result; });
+}
+const call = (fn, ...args) => {
+  if (SECURE.includes(fn)) args.unshift(token);
+  return transport(fn, args).catch(err => {
+    if (/SESSION_EXPIRED/.test(String((err && err.message) || err))) showLogin('Your session ended. Please sign in again.');
+    throw err;
+  });
+};
+const errText = e => String((e && e.message) || e || 'Something went wrong').replace(/^(Error|Exception):\s*/, '');
+const money = n => (n || n === 0) ? Number(n).toLocaleString('en-US') : '';
+const statusCls = s => ({'In office':'s-in','Out of office':'s-out','Dispatched':'s-disp','Collected':'s-collected'}[s] || 's-in');
+const isBulk = r => r.status === 'In office' && /india|send\s*(to\s*)?office/i.test(r.dispatch || '');
+const isPay = r => r.payment === 'Pending';
+const hay = r => [r.name,r.learnerNo,r.course,r.phone1,r.phone2,r.email,r.address,r.remarks,r.dispatch].join(' ').toLowerCase();
+
+function esc(s){return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3200)}
+function copy(text){
+  return (navigator.clipboard?.writeText(text) || Promise.reject()).then(()=>toast('Copied'),()=>toast('Select the text and copy it'));
+}
+
+MONTHS.forEach(m => $('fMonth').insertAdjacentHTML('beforeend', `<option>${m}</option>`));
+
+/* ---------- load ---------- */
+function setRefreshText(t){ document.querySelectorAll('.js-refresh').forEach(b => b.textContent = t); }
+function load(silent){
+  if (busy || !token) return;
+  if (!silent) setRefreshText('Refreshing…');
+  call('getData').then(d => {
+    items = d.rows; loaded = true;
+    courseNames = [...new Set((d.courses || []).map(c => c.short).filter(Boolean))];
+    if (d.dispatchOptions && d.dispatchOptions.length) dispatchOpts = d.dispatchOptions;
+    $('banner').innerHTML = '';
+    render();
+  }).catch(e => {
+    if (/SESSION_EXPIRED/.test(String((e && e.message) || e))) return;
+    loaded = true; render();
+    $('banner').innerHTML = '<div class="banner">Could not load data: ' + esc(errText(e)) + '</div>';
+  }).finally(() => setRefreshText('Refresh'));
+}
+document.querySelectorAll('.js-refresh').forEach(b => b.onclick = () => load(false));
+setInterval(() => { if (token && !$('overlay').innerHTML && !document.hidden) load(true); }, 60000);
+
+/* ---------- login ---------- */
+function showLogin(msg){
+  token = ''; store.set('');
+  items = []; courseNames = []; loaded = false; sel.clear();
+  $('overlay').innerHTML = ''; $('app').hidden = true; $('login').hidden = false;
+  $('loginPass').value = '';
+  const e = $('loginErr'); e.textContent = msg || ''; e.hidden = !msg;
+  setTimeout(() => $('loginUser').focus(), 30);
+}
+function showApp(){
+  $('login').hidden = true; $('app').hidden = false; setView('dash'); load(false);
+}
+$('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const b = $('loginBtn'), er = $('loginErr');
+  b.disabled = true; b.textContent = 'Checking…'; er.hidden = true;
+  call('login', $('loginUser').value, $('loginPass').value).then(t => {
+    token = t; store.set(t); $('loginPass').value = ''; showApp();
+  }).catch(err => {
+    er.textContent = errText(err); er.hidden = false; $('loginPass').value = ''; $('loginPass').focus();
+  }).finally(() => { b.disabled = false; b.textContent = 'LOGIN'; });
+});
+$('logoutBtn').onclick = () => { const t = token; call('logout', t).catch(() => {}); showLogin(''); };
+
+/* ---------- navigation ---------- */
+function setView(v){
+  view = v;
+  ['dash','bulk','pay'].forEach(k => { $('v_' + k).hidden = k !== v; });
+  document.querySelectorAll('.nav[data-view]').forEach(b => {
+    const on = b.dataset.view === v; b.classList.toggle('on', on); on ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
+  });
+  render(); window.scrollTo(0, 0);
+}
+document.querySelectorAll('.nav[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+
+/* ---------- render ---------- */
+function syncLists(){
+  const ll = {}; items.forEach(r => { if (r.learnerNo) ll[r.learnerNo] = r; });
+  $('learnerList').innerHTML = Object.keys(ll).map(k => `<option value="${esc(k)}">${esc(ll[k].name)}</option>`).join('');
+}
+function syncYears(){
+  const el = $('fYear'), cur = el.value;
+  const ys = [...new Set(items.map(r => r.year).filter(Boolean))].sort((a,b) => b - a);
+  el.innerHTML = '<option value="">All years</option>' + ys.map(y => `<option>${y}</option>`).join('');
+  el.value = ys.map(String).includes(cur) ? cur : '';
+}
+function syncCourses(){
+  const el = $('fCourse'), cur = el.value;
+  const cs = [...new Set(items.map(r => r.course).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  el.innerHTML = '<option value="">All courses</option>' + cs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  el.value = cs.includes(cur) ? cur : '';
+}
+function emptyBox(el, shown, loadingText, none, noMatch, hasAny){
+  el.hidden = !shown;
+  if (shown) el.innerHTML = !loaded ? loadingText : hasAny ? noMatch : none;
+}
+function render(){
+  const bulk = items.filter(isBulk), pay = items.filter(isPay);
+  $('cBulk').textContent = bulk.length; $('cBulk').hidden = !bulk.length;
+  $('cPay').textContent = pay.length; $('cPay').hidden = !pay.length;
+  syncLists();
+  if (view === 'dash') renderDash();
+  else if (view === 'bulk') renderBulk(bulk);
+  else renderPay(pay);
+}
+
+/* ----- dashboard ----- */
+function filtered(){
+  const q = $('q').value.trim().toLowerCase(), s = $('fStatus').value, p = $('fPay').value, m = $('fMonth').value, y = $('fYear').value, c = $('fCourse').value;
+  return items.map((r,i)=>({...r,_n:i+1})).filter(r =>
+    (!s || r.status === s) && (!p || r.payment === p) && (!m || r.month === m) && (!y || String(r.year) === y) && (!c || r.course === c) &&
+    (!q || hay(r).includes(q)));
+}
+function renderPager(total, pages){
+  const el = $('pager');
+  if (!total) { el.hidden = true; return; }
+  el.hidden = false;
+  const from = (page - 1) * pageSize + 1, to = Math.min(page * pageSize, total);
+  let start = Math.max(1, Math.min(page - 2, pages - 4)), end = Math.min(pages, start + 4);
+  const nums = []; for (let i = start; i <= end; i++) nums.push(`<button class="pg${i===page?' on':''}" data-p="${i}" aria-label="Page ${i}"${i===page?' aria-current="page"':''}>${i}</button>`);
+  el.innerHTML = `<div class="pgs">`
+    + `<button class="pg" data-p="1" aria-label="First page" ${page===1?'disabled':''}>&laquo;</button>`
+    + `<button class="pg" data-p="${page-1}" aria-label="Previous page" ${page===1?'disabled':''}>&lsaquo;</button>`
+    + nums.join('')
+    + `<button class="pg" data-p="${page+1}" aria-label="Next page" ${page===pages?'disabled':''}>&rsaquo;</button>`
+    + `<button class="pg" data-p="${pages}" aria-label="Last page" ${page===pages?'disabled':''}>&raquo;</button></div>`
+    + `<div class="pgr"><select id="pageSize" aria-label="Rows per page">${[10,25,50,100].map(n=>`<option${n===pageSize?' selected':''}>${n}</option>`).join('')}</select>`
+    + `<span class="muted">Showing ${from} - ${to} of ${total}</span></div>`;
+}
+function renderDash(){
+  syncYears(); syncCourses();
+  const pend = items.filter(isPay);
+  const pendAmt = pend.reduce((a,r)=>a+(Number(r.amount)||0),0);
+  $('stats').innerHTML = [
+    ['Certificates', items.length], ['In office', items.filter(r=>r.status==='In office').length],
+    ['Dispatched', items.filter(r=>r.status==='Dispatched'||r.status==='Out of office').length],
+    ['Payment pending', pend.length], ['Amount pending', money(pendAmt) || 0]
+  ].map(([k,v]) => `<div class="stat"><b>${esc(v)}</b><span>${k}</span></div>`).join('');
+  const all = filtered();
+  const pages = Math.max(1, Math.ceil(all.length / pageSize));
+  if (page > pages) page = pages;
+  const list = all.slice((page - 1) * pageSize, page * pageSize);
+  renderPager(all.length, pages);
+  syncDel(list);
+  $('rows').innerHTML = list.map(r => `<tr>
+    <td class="dck"><input type="checkbox" class="delck" data-id="${esc(r.id)}" ${delSel.has(r.id)?'checked':''} aria-label="Select ${esc(r.name)}"></td>
+    <td class="num muted">${r._n}</td>
+    <td style="white-space:nowrap">${esc(r.month)} ${esc(r.year)}</td>
+    <td class="mono">${esc(r.learnerNo)}</td>
+    <td><b>${esc(r.name)}</b><div class="muted sm">${esc(r.email)}</div></td>
+    <td>${esc(r.course)}</td>
+    <td><span class="pill ${r.payment==='Paid'?'p-paid':'p-pending'}">${esc(r.payment||'Pending')}</span></td>
+    <td class="num">${r.payment==='Pending'?esc(money(r.amount)):''}</td>
+    <td class="mono">${esc(r.phone1)}${r.phone2?'<br>'+esc(r.phone2):''}</td>
+    <td><span class="pill ${statusCls(r.status)}">${esc(r.status)}</span></td>
+    <td><div class="note">${esc(r.dispatch)}</div></td>
+    <td><div class="note addr">${esc(r.address)}</div></td>
+    <td><div class="note">${esc(r.remarks)}</div></td>
+    <td><div class="acts"><button class="btn sm" data-a="msg" data-id="${esc(r.id)}">Message</button><button class="btn sm" data-a="edit" data-id="${esc(r.id)}">Edit</button></div></td>
+  </tr>`).join('');
+  emptyBox($('empty'), !list.length, 'Loading certificates from the sheet…',
+    '<b>No certificates yet</b>Use “Add certificate” to enter the first learner.', '<b>No matches</b>Change the search or filters.', items.length > 0);
+}
+['q','fCourse','fStatus','fPay','fMonth','fYear'].forEach(id => $(id).addEventListener('input', () => { page = 1; render(); }));
+$('pager').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]'); if (!b || b.disabled) return;
+  page = Number(b.dataset.p); render(); $('rows').closest('.tablebox').scrollIntoView({block:'nearest'});
+});
+$('pager').addEventListener('change', e => { if (e.target.id === 'pageSize') { pageSize = Number(e.target.value); page = 1; render(); } });
+$('rows').addEventListener('click', rowAction);
+$('addBtn').onclick = () => openForm(null);
+
+/* ----- delete mode (dashboard) ----- */
+const delSel = new Set(); let delOn = false, delSure = false;
+function syncDel(list){
+  $('dashBox').classList.toggle('delmode', delOn);
+  $('delCancel').hidden = !delOn;
+  const b = $('delMode'), n = delSel.size;
+  b.classList.toggle('on', delOn);
+  b.disabled = busy;
+  b.textContent = !delOn ? 'Delete' : delSure ? `Sure? Delete ${n}` : n ? `Delete selected (${n})` : 'Select rows to delete';
+  if (list) {
+    const a = $('delAll'), v = list.filter(r => delSel.has(r.id)).length;
+    a.checked = list.length > 0 && v === list.length; a.indeterminate = v > 0 && v < list.length;
+  }
+}
+function delReset(){ delOn = false; delSure = false; delSel.clear(); render(); }
+$('delMode').onclick = () => {
+  if (!delOn) { delOn = true; render(); return; }
+  if (!delSel.size || busy) return;
+  if (!delSure) { delSure = true; syncDel(); setTimeout(() => { if (delSure) { delSure = false; syncDel(); } }, 4000); return; }
+  const ids = [...delSel]; busy = true; syncDel();
+  call('deleteRows', ids).then(res => { items = res.rows; busy = false; delReset(); toast(ids.length + ' certificate' + (ids.length === 1 ? '' : 's') + ' deleted'); })
+    .catch(e => { busy = false; delSure = false; syncDel(); fail(e); });
+};
+$('delCancel').onclick = delReset;
+$('rows').addEventListener('change', e => {
+  const c = e.target.closest('.delck'); if (!c) return;
+  c.checked ? delSel.add(c.dataset.id) : delSel.delete(c.dataset.id); delSure = false; syncDel(filtered().slice((page - 1) * pageSize, page * pageSize));
+});
+$('delAll').addEventListener('change', e => {
+  filtered().slice((page - 1) * pageSize, page * pageSize).forEach(r => e.target.checked ? delSel.add(r.id) : delSel.delete(r.id)); delSure = false; render();
+});
+
+function rowAction(e){
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const r = items.find(x => x.id === b.dataset.id); if (!r) return;
+  const a = b.dataset.a;
+  if (a === 'edit') openForm(r);
+  else if (a === 'msg') openMsg(r);
+  else if (a === 'out') doBulk([r.id], 'status', 'Out of office', r.name + ' marked Out of office');
+  else if (a === 'paid') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirm paid?'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Mark paid'; } }, 3500); return; }
+    doBulk([r.id], 'payment', 'Paid', r.name + ' marked Paid');
+  }
+}
+
+/* ----- bulk certificate ----- */
+function renderBulk(all){
+  syncBulkDisp(all);
+  const q = $('bq').value.trim().toLowerCase(), bd = $('bDisp').value;
+  const list = all.filter(r => (!q || hay(r).includes(q)) && (!bd || (r.dispatch || '') === bd));
+  [...sel].forEach(id => { if (!all.some(r => r.id === id)) sel.delete(id); });
+  $('bulkRows').innerHTML = list.map((r,i) => `<tr>
+    <td><input type="checkbox" class="rowck" data-id="${esc(r.id)}" ${sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.name)}"></td>
+    <td class="num muted">${i+1}</td>
+    <td class="mono">${esc(r.learnerNo)}</td>
+    <td><b>${esc(r.name)}</b><div class="muted sm">${esc(r.email)}</div></td>
+    <td>${esc(r.course)}</td>
+    <td class="mono">${esc(r.phone1)}${r.phone2?'<br>'+esc(r.phone2):''}</td>
+    <td><span class="pill ${r.payment==='Paid'?'p-paid':'p-pending'}">${esc(r.payment||'Pending')}</span>${r.payment==='Pending'&&r.amount?`<div class="muted sm">${esc(money(r.amount))}</div>`:''}</td>
+    <td><div class="note">${esc(r.dispatch)}</div></td>
+    <td><div class="note addr">${esc(r.address)}</div></td>
+    <td><div class="note">${esc(r.remarks)}</div></td>
+    <td><div class="acts"><button class="btn sm" data-a="msg" data-id="${esc(r.id)}">Message</button><button class="btn sm" data-a="out" data-id="${esc(r.id)}">Out of office</button><button class="btn sm" data-a="edit" data-id="${esc(r.id)}">Edit</button></div></td>
+  </tr>`).join('');
+  $('bulkSummary').textContent = loaded ? `${list.length}${list.length !== all.length ? ' of ' + all.length : ''} certificate${all.length === 1 ? '' : 's'} waiting to be sent` : '';
+  emptyBox($('bulkEmpty'), !list.length, 'Loading…',
+    '<b>No certificates waiting</b>A certificate appears here when its status is In office and the dispatch note is “Send to India” or “Send to Office”.',
+    '<b>No matches</b>Change the search.', all.length > 0);
+  syncBulkControls(list);
+}
+function syncBulkControls(list){
+  const n = sel.size;
+  $('bulkOutBtn').disabled = !n || busy;
+  $('bulkOutBtn').textContent = n ? `Mark ${n} selected Out of office` : 'Mark selected Out of office';
+  const all = $('selAll'), vis = list.filter(r => sel.has(r.id)).length;
+  all.checked = list.length > 0 && vis === list.length; all.indeterminate = vis > 0 && vis < list.length;
+}
+const bulkList = () => { const q = $('bq').value.trim().toLowerCase(), bd = $('bDisp').value; return items.filter(isBulk).filter(r => (!q || hay(r).includes(q)) && (!bd || (r.dispatch || '') === bd)); };
+function syncBulkDisp(all){
+  const el = $('bDisp'), cur = el.value;
+  const ds = [...new Set(all.map(r => r.dispatch || '').filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  el.innerHTML = '<option value="">All dispatch</option>' + ds.map(d => `<option>${esc(d)}</option>`).join('');
+  el.value = ds.includes(cur) ? cur : '';
+}
+$('bq').addEventListener('input', render);
+$('bDisp').addEventListener('change', () => { sel.clear(); render(); });
+$('bulkRows').addEventListener('click', rowAction);
+$('bulkRows').addEventListener('change', e => {
+  const c = e.target.closest('.rowck'); if (!c) return;
+  c.checked ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); syncBulkControls(bulkList());
+});
+$('selAll').addEventListener('change', e => {
+  bulkList().forEach(r => e.target.checked ? sel.add(r.id) : sel.delete(r.id)); render();
+});
+$('bulkOutBtn').onclick = () => { if (sel.size) doBulk([...sel], 'status', 'Out of office', sel.size + ' certificate' + (sel.size === 1 ? '' : 's') + ' marked Out of office'); };
+
+/* ----- payment pending ----- */
+function renderPay(all){
+  const q = $('pq').value.trim().toLowerCase();
+  const list = all.filter(r => !q || hay(r).includes(q));
+  const total = all.reduce((a,r) => a + (Number(r.amount) || 0), 0);
+  $('payStats').innerHTML = [['Payment pending', all.length], ['Amount pending', money(total) || 0]]
+    .map(([k,v]) => `<div class="stat"><b>${esc(v)}</b><span>${k}</span></div>`).join('');
+  $('payRows').innerHTML = list.map((r,i) => `<tr>
+    <td class="num muted">${i+1}</td>
+    <td style="white-space:nowrap">${esc(r.month)} ${esc(r.year)}</td>
+    <td class="mono">${esc(r.learnerNo)}</td>
+    <td><b>${esc(r.name)}</b><div class="muted sm">${esc(r.email)}</div></td>
+    <td>${esc(r.course)}</td>
+    <td class="mono">${esc(r.phone1)}${r.phone2?'<br>'+esc(r.phone2):''}</td>
+    <td class="num">${esc(money(r.amount))}</td>
+    <td><span class="pill ${statusCls(r.status)}">${esc(r.status)}</span></td>
+    <td><div class="acts"><button class="btn sm" data-a="msg" data-id="${esc(r.id)}">Message</button><button class="btn sm" data-a="paid" data-id="${esc(r.id)}">Mark paid</button><button class="btn sm" data-a="edit" data-id="${esc(r.id)}">Edit</button></div></td>
+  </tr>`).join('');
+  emptyBox($('payEmpty'), !list.length, 'Loading…',
+    '<b>No pending payments</b>Everyone with Payment Pending = Pending shows here.', '<b>No matches</b>Change the search.', all.length > 0);
+}
+$('pq').addEventListener('input', render);
+$('payRows').addEventListener('click', rowAction);
+
+/* ----- bulk updates ----- */
+function doBulk(ids, field, value, doneMsg){
+  if (busy) return;
+  busy = true; document.querySelectorAll('#app .acts .btn, #bulkOutBtn').forEach(b => b.disabled = true);
+  call('bulkUpdate', ids, field, value).then(res => {
+    items = res.rows; ids.forEach(id => sel.delete(id)); toast(doneMsg);
+  }).catch(e => toast(errText(e))).finally(() => { busy = false; render(); });
+}
+
+/* ---------- export ---------- */
+function exportExcel(rows, cols, name){
+  if (!rows.length) return toast('Nothing to export');
+  if (!window.XLSX) return toast('Excel library did not load. Check the internet connection and try again.');
+  try {
+    const aoa = [cols.map(c => c[0])].concat(rows.map((r,i) => cols.map(c => c[1](r,i))));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = cols.map((c,j) => ({ wch: Math.min(60, Math.max(c[0].length, ...aoa.slice(1).map(a => String(a[j] ?? '').split('\n')[0].length)) + 2) }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Certificates');
+    XLSX.writeFile(wb, name + ' ' + new Date().toISOString().slice(0,10) + '.xlsx');
+    toast('Excel file downloaded');
+  } catch(e) { toast('Could not create the Excel file'); }
+}
+const COLS = {
+  dash: [['S.No',(r)=>r._n],['Year',r=>r.year],['Month',r=>r.month],['Learner No',r=>r.learnerNo],['Name',r=>r.name],['Certificate Name',r=>r.course],['Payment',r=>r.payment],['Amount',r=>r.amount ?? ''],['Contact no 1',r=>r.phone1],['Contact no 2',r=>r.phone2],['Email',r=>r.email],['Certificate Status',r=>r.status],['Dispatch',r=>r.dispatch],['Delivery address',r=>r.address],['Remarks',r=>r.remarks]],
+  bulk: [['S.No',(r,i)=>i+1],['Learner No',r=>r.learnerNo],['Name',r=>r.name],['Certificate Name',r=>r.course],['Contact no 1',r=>r.phone1],['Contact no 2',r=>r.phone2],['Email',r=>r.email],['Payment',r=>r.payment],['Amount',r=>r.amount ?? ''],['Dispatch',r=>r.dispatch],['Delivery address',r=>r.address],['Remarks',r=>r.remarks]],
+  pay: [['S.No',(r,i)=>i+1],['Period',r=>r.month + ' ' + r.year],['Learner No',r=>r.learnerNo],['Name',r=>r.name],['Certificate Name',r=>r.course],['Contact no 1',r=>r.phone1],['Contact no 2',r=>r.phone2],['Email',r=>r.email],['Amount',r=>r.amount ?? ''],['Certificate Status',r=>r.status]]
+};
+$('exportDash').onclick = () => exportExcel(filtered(), COLS.dash, 'Certificates');
+$('exportBulk').onclick = () => exportExcel(bulkList(), COLS.bulk, 'Bulk certificates');
+$('exportPay').onclick = () => { const q = $('pq').value.trim().toLowerCase(); exportExcel(items.filter(isPay).filter(r => !q || hay(r).includes(q)), COLS.pay, 'Payment pending'); };
+
+/* ---------- form ---------- */
+function selectOptions(list, current, blank){
+  const known = !current || list.includes(current);
+  return `<option value="">${esc(blank)}</option>` + (known ? '' : `<option value="${esc(current)}" selected>${esc(current)}</option>`)
+    + list.map(x => `<option value="${esc(x)}"${x === current ? ' selected' : ''}>${esc(x)}</option>`).join('');
+}
+function field(id, lab, val, attrs='', cls=''){return `<label class="${cls}">${lab}<input id="${id}" value="${esc(val)}" ${attrs}></label>`}
+function openForm(r){
+  const now = new Date(), v = r || {year: now.getFullYear(), month: MONTHS[now.getMonth()], payment:'Paid', status:'In office'};
+  $('overlay').innerHTML = `<div class="shade" id="shade"><form class="panel" id="form" autocomplete="off">
+    <h2>${r ? 'Edit certificate' : 'Add certificate'}</h2>
+    <div class="grid">
+      ${field('f_year','Year',v.year,'type="number" min="2000" max="2100" required')}
+      <label>Month<select id="f_month">${MONTHS.map(m=>`<option ${m===v.month?'selected':''}>${m}</option>`).join('')}</select></label>
+      ${field('f_learner','Learner no',v.learnerNo||'','list="learnerList" inputmode="numeric"')}
+      ${field('f_name','Name',v.name||'','required')}
+      <label class="full">Certificate name<select id="f_course" required>${selectOptions(courseNames, v.course || '', 'Select certificate')}</select>${courseNames.length ? '' : '<span class="hint">No certificates found in Sheet2. Check that the tab is named Sheet2 and the Short Name column has values.</span>'}</label>
+      <label>Payment<select id="f_pay"><option ${v.payment==='Paid'?'selected':''}>Paid</option><option ${v.payment==='Pending'?'selected':''}>Pending</option></select></label>
+      ${field('f_amount','Amount pending',v.amount ?? '','type="number" min="0" step="any"')}
+      ${field('f_p1','Contact no 1',v.phone1||'','inputmode="tel"')}
+      ${field('f_p2','Contact no 2',v.phone2||'','inputmode="tel"')}
+      ${field('f_email','Email',v.email||'','type="email"','full')}
+      <label class="full">Certificate status<select id="f_status">${STATUSES.map(s=>`<option ${s===v.status?'selected':''}>${s}</option>`).join('')}</select></label>
+      <label class="full">Dispatch note<select id="f_disp">${selectOptions(dispatchOpts, v.dispatch || '', '— none —')}</select><span class="hint">Status In office + Send to India / Send to Office puts the certificate in Bulk Certificate.</span></label>
+      <label class="full">Delivery address<textarea id="f_addr">${esc(v.address||'')}</textarea></label>
+      <label class="full">Remarks<textarea id="f_rem">${esc(v.remarks||'')}</textarea></label>
+    </div>
+    <div id="formErr" class="banner" hidden></div>
+    <div class="foot">
+      ${r ? '<button type="button" class="btn danger" id="delBtn" style="margin-right:auto">Delete</button>' : ''}
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="saveBtn">${r ? 'Save changes' : 'Add certificate'}</button>
+    </div></form></div>`;
+  const close = () => $('overlay').innerHTML = '';
+  const fail = e => { const b = $('formErr'); b.textContent = errText(e); b.hidden = false; };
+  $('shade').addEventListener('mousedown', e => { if (e.target.id === 'shade' && !busy) close(); });
+  $('cancel').onclick = () => { if (!busy) close(); };
+  const syncAmt = () => { $('f_amount').disabled = $('f_pay').value !== 'Pending'; };
+  $('f_pay').onchange = syncAmt; syncAmt();
+  $('f_learner').addEventListener('change', () => {
+    const m = items.find(x => x.learnerNo === $('f_learner').value.trim());
+    if (m && !r) { $('f_name').value = m.name||''; $('f_p1').value = m.phone1||''; $('f_p2').value = m.phone2||''; $('f_email').value = m.email||''; $('f_addr').value = m.address||''; }
+  });
+  if (r) {
+    const d = $('delBtn');
+    d.onclick = () => {
+      if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = 'Click again to delete'; return; }
+      busy = true; d.disabled = true;
+      call('deleteRow', r.id).then(res => { items = res.rows; busy = false; close(); render(); toast('Deleted'); })
+        .catch(e => { busy = false; d.disabled = false; fail(e); });
+    };
+  }
+  $('form').onsubmit = e => {
+    e.preventDefault();
+    if (busy) return;
+    const pay = $('f_pay').value;
+    const data = {
+      id: r ? r.id : '',
+      year: Number($('f_year').value), month: $('f_month').value, learnerNo: $('f_learner').value.trim(),
+      name: $('f_name').value.trim(), course: $('f_course').value.trim(), payment: pay,
+      amount: pay === 'Pending' && $('f_amount').value !== '' ? Number($('f_amount').value) : null,
+      phone1: $('f_p1').value.trim(), phone2: $('f_p2').value.trim(), email: $('f_email').value.trim(),
+      status: $('f_status').value, dispatch: $('f_disp').value, address: $('f_addr').value.trim(), remarks: $('f_rem').value.trim()
+    };
+    busy = true; const sb = $('saveBtn'); sb.disabled = true; sb.textContent = 'Saving…'; $('formErr').hidden = true;
+    call('saveRow', data).then(res => { items = res.rows; busy = false; close(); render(); toast(r ? 'Saved to sheet' : 'Added to sheet'); })
+      .catch(err => { busy = false; sb.disabled = false; sb.textContent = r ? 'Save changes' : 'Add certificate'; fail(err); });
+  };
+  setTimeout(() => $(r ? 'f_name' : 'f_learner').focus(), 30);
+}
+
+/* ---------- message ---------- */
+function openMsg(r){
+  let text = `Dear ${r.name} your ${r.course} Certificates have arrived and are ready for collection from our M2Y UAE office`;
+  if (r.payment === 'Pending') text += `. Pending payment${r.amount ? ': ' + money(r.amount) : ''}. Please clear it before collection.`;
+  const digits = (r.phone1 || '').replace(/\D/g,'');
+  $('overlay').innerHTML = `<div class="shade" id="shade"><div class="panel">
+    <h2>Message for ${esc(r.name)}</h2>
+    <textarea class="msg" id="msgText">${esc(text)}</textarea>
+    <div class="hint">Edit the text if needed, then copy it into WhatsApp or email.</div>
+    <div class="foot">
+      <button class="btn" id="cancel">Close</button>
+      ${digits.length >= 8 ? `<a class="btn" target="_blank" rel="noopener" id="wa" href="#">Open WhatsApp</a>` : ''}
+      <button class="btn primary" id="cp">Copy message</button>
+    </div></div></div>`;
+  const close = () => $('overlay').innerHTML = '';
+  $('shade').addEventListener('mousedown', e => { if (e.target.id === 'shade') close(); });
+  $('cancel').onclick = close;
+  $('cp').onclick = () => { const t = $('msgText'); copy(t.value); t.select(); };
+  const wa = $('wa'); if (wa) wa.addEventListener('click', () => { wa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent($('msgText').value); });
+}
+
+/* ---------- start ---------- */
+token = store.get();
+if (token) { $('login').hidden = true; $('app').hidden = false; setView('dash'); load(true); }
+else showLogin('');
+
+</script>
+</body>
+</html>

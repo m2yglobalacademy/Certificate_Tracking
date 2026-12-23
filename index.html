@@ -681,7 +681,12 @@ function openForm(r){
 
 /* ---------- message ---------- */
 function openMsg(r){
-  let text = `Dear ${r.name} your ${r.course} Certificates have arrived and are ready for collection from our M2Y UAE office`;
+  let text = `Dear ${r.name},
+  
+  your ${r.course} Certificates have arrived and are ready for collection from our M2Y UAE office
+  
+  Regards
+  M2Y`;
   if (r.payment === 'Pending') text += `. Pending payment${r.amount ? ': ' + money(r.amount) : ''}. Please clear it before collection.`;
   const digits = (r.phone1 || '').replace(/\D/g,'');
   $('overlay').innerHTML = `<div class="shade" id="shade"><div class="panel">

@@ -681,12 +681,22 @@ function openForm(r){
 
 /* ---------- message ---------- */
 function openMsg(r){
-  let text = `Dear ${r.name},
+  let text = `Dear ${r.name}
 
-Your ${r.course} Certificate have arrived and are ready for collection from our M2Y UAE office
-  
+Your ${r.course} Certificates have arrived and are ready for collection from our M2Y UAE office.
+
+If you are unable to collect them in person, we can arrange courier delivery. Please provide the following details if you prefer this option (courier charges must be covered by you):
+
+Receiver Name:
+Detailed Address:
+Contact Number:
+
+Kindly let us know your preferred option at your earliest convenience so we can proceed accordingly.
+
+If you would like your certificate to be sent to India , please inform us at your earliest convenience once you receive this message.
+
 Regards
- M2Y`;
+  M2Y`;
   if (r.payment === 'Pending') text += `. Pending payment${r.amount ? ': ' + money(r.amount) : ''}. Please clear it before collection.`;
   const digits = (r.phone1 || '').replace(/\D/g,'');
   $('overlay').innerHTML = `<div class="shade" id="shade"><div class="panel">
